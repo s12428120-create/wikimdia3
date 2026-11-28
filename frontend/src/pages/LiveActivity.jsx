@@ -1,13 +1,26 @@
+import { useMemo, useState } from "react";
 import { Activity, Bot, FileText, Users } from "lucide-react";
 import DashboardLayout from "../components/layout/DashboardLayout";
 import ActivityStatCard from "../components/activity/ActivityStatCard";
 import TopPagesTable from "../components/activity/TopPagesTable";
 import RecentEdits from "../components/activity/RecentEdits";
+import ActivityFilters from "../components/activity/ActivityFilters";
+import ActivityTable from "../components/activity/ActivityTable";
 import {
   activityStats,
   topEditedPages,
   recentEdits,
 } from "../data/activityMockData";
+
+const ALL_VALUE = "all";
+
+const availableWikis = [...new Set(recentEdits.map((edit) => edit.wiki))].sort();
+
+function matchesEditorType(edit, editorType) {
+  if (editorType === "human") return edit.isBot === false;
+  if (editorType === "bot") return edit.isBot === true;
+  return true;
+}
 
 const statCards = [
   {
@@ -45,6 +58,28 @@ const statCards = [
 ];
 
 export default function LiveActivity() {
+  const [selectedWiki, setSelectedWiki] = useState(ALL_VALUE);
+  const [selectedEditorType, setSelectedEditorType] = useState(ALL_VALUE);
+
+  const hasActiveFilters =
+    selectedWiki !== ALL_VALUE || selectedEditorType !== ALL_VALUE;
+
+  const filteredEdits = useMemo(
+    () =>
+      recentEdits
+        .filter(
+          (edit) => selectedWiki === ALL_VALUE || edit.wiki === selectedWiki
+        )
+        .filter((edit) => matchesEditorType(edit, selectedEditorType))
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)),
+    [selectedWiki, selectedEditorType]
+  );
+
+  function resetFilters() {
+    setSelectedWiki(ALL_VALUE);
+    setSelectedEditorType(ALL_VALUE);
+  }
+
   return (
     <DashboardLayout>
       <div className="space-y-8">
@@ -94,6 +129,25 @@ export default function LiveActivity() {
           <div className="min-w-0">
             <RecentEdits edits={recentEdits} limit={8} />
           </div>
+        </section>
+
+        <section className="space-y-4">
+          <ActivityFilters
+            availableWikis={availableWikis}
+            selectedWiki={selectedWiki}
+            onWikiChange={setSelectedWiki}
+            selectedEditorType={selectedEditorType}
+            onEditorTypeChange={setSelectedEditorType}
+            onReset={resetFilters}
+            hasActiveFilters={hasActiveFilters}
+          />
+
+          <ActivityTable
+            records={filteredEdits}
+            totalCount={recentEdits.length}
+            hasActiveFilters={hasActiveFilters}
+            onReset={resetFilters}
+          />
         </section>
       </div>
     </DashboardLayout>
