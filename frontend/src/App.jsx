@@ -1,11 +1,16 @@
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import LiveActivity from "./pages/LiveActivity";
+
 function App() {
   return (
-    <div className="min-h-screen bg-blue-500 flex items-center justify-center">
-      <h1 className="text-4xl font-bold text-white">
-        Tailwind 
-      </h1>
-    </div>
-  )
+    <BrowserRouter>
+      <Routes>
+        <Route path="/live-activity" element={<LiveActivity />} />
+
+        
+      </Routes>
+    </BrowserRouter>
+  );
 }
 
-export default App
+export default App;
