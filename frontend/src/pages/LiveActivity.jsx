@@ -1,20 +1,23 @@
-import { useMemo, useState } from "react";
-import { Activity, Bot, FileText, Users } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Activity,
+  Bot,
+  FileText,
+  RefreshCw,
+  Users,
+  XCircle,
+} from "lucide-react";
 import DashboardLayout from "../components/layout/DashboardLayout";
 import ActivityStatCard from "../components/activity/ActivityStatCard";
 import TopPagesTable from "../components/activity/TopPagesTable";
 import RecentEdits from "../components/activity/RecentEdits";
+import AlertsList from "../components/activity/AlertsList";
 import ActivityFilters from "../components/activity/ActivityFilters";
 import ActivityTable from "../components/activity/ActivityTable";
-import {
-  activityStats,
-  topEditedPages,
-  recentEdits,
-} from "../data/activityMockData";
+import { getLiveActivityData } from "../services/activityService";
 
 const ALL_VALUE = "all";
-
-const availableWikis = [...new Set(recentEdits.map((edit) => edit.wiki))].sort();
+const EMPTY_EDITS = [];
 
 function matchesEditorType(edit, editorType) {
   if (editorType === "human") return edit.isBot === false;
@@ -22,58 +25,88 @@ function matchesEditorType(edit, editorType) {
   return true;
 }
 
-const statCards = [
-  {
-    id: "total-edits",
-    title: "Total Edits",
-    value: activityStats.totalEdits,
-    description: "All recorded Wikipedia edits in the current demo data.",
-    icon: Activity,
-    accent: "blue",
-  },
-  {
-    id: "human-edits",
-    title: "Human Edits",
-    value: activityStats.humanEdits,
-    description: "Edits made by human editors.",
-    icon: Users,
-    accent: "emerald",
-  },
-  {
-    id: "bot-edits",
-    title: "Bot Edits",
-    value: activityStats.botEdits,
-    description: "Edits made by automated bot accounts.",
-    icon: Bot,
-    accent: "violet",
-  },
-  {
-    id: "affected-pages",
-    title: "Affected Pages",
-    value: activityStats.affectedPages,
-    description: "Unique Wikipedia pages changed.",
-    icon: FileText,
-    accent: "amber",
-  },
-];
+function buildStatCards(stats) {
+  return [
+    {
+      id: "total-edits",
+      title: "Total Edits",
+      value: stats.totalEdits,
+      description: "All recorded Wikipedia edits in the current demo data.",
+      icon: Activity,
+      accent: "blue",
+    },
+    {
+      id: "human-edits",
+      title: "Human Edits",
+      value: stats.humanEdits,
+      description: "Edits made by human editors.",
+      icon: Users,
+      accent: "emerald",
+    },
+    {
+      id: "bot-edits",
+      title: "Bot Edits",
+      value: stats.botEdits,
+      description: "Edits made by automated bot accounts.",
+      icon: Bot,
+      accent: "violet",
+    },
+    {
+      id: "affected-pages",
+      title: "Affected Pages",
+      value: stats.affectedPages,
+      description: "Unique Wikipedia pages changed.",
+      icon: FileText,
+      accent: "amber",
+    },
+  ];
+}
 
 export default function LiveActivity() {
+  const [liveData, setLiveData] = useState(null);
+  const [loadError, setLoadError] = useState(null);
   const [selectedWiki, setSelectedWiki] = useState(ALL_VALUE);
   const [selectedEditorType, setSelectedEditorType] = useState(ALL_VALUE);
 
-  const hasActiveFilters =
-    selectedWiki !== ALL_VALUE || selectedEditorType !== ALL_VALUE;
+  
+  useEffect(() => {
+    let isCurrent = true;
+
+    getLiveActivityData()
+      .then((result) => {
+        if (isCurrent) setLiveData(result);
+      })
+      .catch((error) => {
+        if (isCurrent) setLoadError(error);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+
+  const isLoading = liveData === null && loadError === null;
+  const edits = liveData?.edits ?? EMPTY_EDITS;
+  const statCards = liveData ? buildStatCards(liveData.stats) : [];
+
+  const availableWikis = useMemo(
+    () => [...new Set(edits.map((edit) => edit.wiki))].sort(),
+    [edits]
+  );
 
   const filteredEdits = useMemo(
     () =>
-      recentEdits
+      edits
         .filter(
           (edit) => selectedWiki === ALL_VALUE || edit.wiki === selectedWiki
         )
         .filter((edit) => matchesEditorType(edit, selectedEditorType))
         .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)),
-    [selectedWiki, selectedEditorType]
+    [edits, selectedWiki, selectedEditorType]
   );
+
+  const hasActiveFilters =
+    selectedWiki !== ALL_VALUE || selectedEditorType !== ALL_VALUE;
 
   function resetFilters() {
     setSelectedWiki(ALL_VALUE);
@@ -108,47 +141,76 @@ export default function LiveActivity() {
           </div>
         </header>
 
-        <section className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {statCards.map((card) => (
-            <ActivityStatCard
-              key={card.id}
-              title={card.title}
-              value={card.value}
-              description={card.description}
-              icon={card.icon}
-              accent={card.accent}
-            />
-          ))}
-        </section>
-
-        <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-          <div className="min-w-0 xl:col-span-2">
-            <TopPagesTable pages={topEditedPages} limit={10} />
+        {isLoading && (
+          <div
+            role="status"
+            className="flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-16 text-sm text-slate-500 shadow-sm"
+          >
+            <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
+            Loading activity data...
           </div>
+        )}
 
-          <div className="min-w-0">
-            <RecentEdits edits={recentEdits} limit={8} />
+        {loadError && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-6 py-5 text-sm text-rose-700"
+          >
+            <XCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Could not load activity data.</p>
+              <p className="mt-1 text-rose-600">{loadError.message}</p>
+            </div>
           </div>
-        </section>
+        )}
 
-        <section className="space-y-4">
-          <ActivityFilters
-            availableWikis={availableWikis}
-            selectedWiki={selectedWiki}
-            onWikiChange={setSelectedWiki}
-            selectedEditorType={selectedEditorType}
-            onEditorTypeChange={setSelectedEditorType}
-            onReset={resetFilters}
-            hasActiveFilters={hasActiveFilters}
-          />
+        {liveData && (
+          <>
+            <section className="grid grid-cols-1 gap-6 sm:grid-cols-2 2xl:grid-cols-4">
+              {statCards.map((card) => (
+                <ActivityStatCard
+                  key={card.id}
+                  title={card.title}
+                  value={card.value}
+                  description={card.description}
+                  icon={card.icon}
+                  accent={card.accent}
+                />
+              ))}
+            </section>
 
-          <ActivityTable
-            records={filteredEdits}
-            totalCount={recentEdits.length}
-            hasActiveFilters={hasActiveFilters}
-            onReset={resetFilters}
-          />
-        </section>
+            <section className="grid grid-cols-1 gap-6 2xl:grid-cols-3">
+              <div className="min-w-0 2xl:col-span-2">
+                <TopPagesTable pages={liveData.topPages} limit={10} />
+              </div>
+
+              <div className="min-w-0">
+                <RecentEdits edits={edits} limit={8} />
+              </div>
+            </section>
+
+            <AlertsList alerts={liveData.alerts} />
+
+            <section className="space-y-4">
+              <ActivityFilters
+                availableWikis={availableWikis}
+                selectedWiki={selectedWiki}
+                onWikiChange={setSelectedWiki}
+                selectedEditorType={selectedEditorType}
+                onEditorTypeChange={setSelectedEditorType}
+                onReset={resetFilters}
+                hasActiveFilters={hasActiveFilters}
+              />
+
+              <ActivityTable
+                records={filteredEdits}
+                totalCount={edits.length}
+                hasActiveFilters={hasActiveFilters}
+                onReset={resetFilters}
+              />
+            </section>
+          </>
+        )}
       </div>
     </DashboardLayout>
   );
