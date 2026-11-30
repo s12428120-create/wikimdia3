@@ -3,6 +3,7 @@ const cors = require("cors");
 require("dotenv").config();
 
 const activityRoutes = require("./routes/activityRoutes");
+const alertsRoutes = require("./routes/alertsRoutes");
 
 const app = express();
 
@@ -16,6 +17,7 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api", activityRoutes);
+app.use("/api", alertsRoutes);
 
 const PORT = process.env.PORT || 5000;
 
