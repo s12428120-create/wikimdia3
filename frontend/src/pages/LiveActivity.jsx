@@ -7,7 +7,6 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import DashboardLayout from "../components/layout/DashboardLayout";
 import ActivityStatCard from "../components/activity/ActivityStatCard";
 import TopPagesTable from "../components/activity/TopPagesTable";
 import RecentEdits from "../components/activity/RecentEdits";
@@ -114,7 +113,6 @@ export default function LiveActivity() {
   }
 
   return (
-    <DashboardLayout>
       <div className="space-y-8">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -212,6 +210,5 @@ export default function LiveActivity() {
           </>
         )}
       </div>
-    </DashboardLayout>
   );
 }
