@@ -1,0 +1,12 @@
+target/
+.bsp/
+.bloop/
+.metals/
+.idea/
+.scala-build/
+*.iml
+.env
+checkpoints/
+spark-warehouse/
+metastore_db/
+derby.log
