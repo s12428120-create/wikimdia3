@@ -1,42 +1,70 @@
+const API_URL = "http://localhost:5000/api";
 
-import {
-  activityStats,
-  topEditedPages,
-  recentEdits,
-  editingAlerts,
-} from "../data/activityMockData";
+async function fetchData(endpoint) {
+  const response = await fetch(`${API_URL}${endpoint}`);
 
-const MOCK_DELAY_MS = 400;
+  if (!response.ok) {
+    throw new Error(`Request failed: ${response.status}`);
+  }
 
-function mockRequest(data) {
-  return new Promise((resolve) => {
-    setTimeout(() => resolve(structuredClone(data)), MOCK_DELAY_MS);
-  });
+  return response.json();
 }
 
-export function getActivityStats() {
-  return mockRequest(activityStats);
+export async function getActivityStats() {
+  const data = await fetchData("/activity");
+  return data.activityStats;
+}
+
+export async function getRecentEdits() {
+  const data = await fetchData("/activity");
+  return data.recentEdits;
 }
 
 export function getTopEditedPages() {
-  return mockRequest(topEditedPages);
-}
-
-export function getRecentEdits() {
-  return mockRequest(recentEdits);
+  return fetchData("/pages/top");
 }
 
 export function getEditingAlerts() {
-  return mockRequest(editingAlerts);
+  return fetchData("/alerts");
+}
+
+export async function getFilteredEdits(
+  wiki = "all",
+  editorType = "all"
+) {
+  const params = new URLSearchParams();
+
+  if (wiki !== "all") {
+    params.set("wiki", wiki);
+  }
+
+  if (editorType === "human") {
+    params.set("isBot", "false");
+  } else if (editorType === "bot") {
+    params.set("isBot", "true");
+  }
+
+  const query = params.toString();
+
+  const data = await fetchData(
+    `/activity${query ? `?${query}` : ""}`
+  );
+
+  return data.recentEdits;
 }
 
 export async function getLiveActivityData() {
-  const [stats, topPages, edits, alerts] = await Promise.all([
-    getActivityStats(),
+  const [activity, topPages, alerts] = await Promise.all([
+    fetchData("/activity"),
     getTopEditedPages(),
-    getRecentEdits(),
     getEditingAlerts(),
   ]);
 
-  return { stats, topPages, edits, alerts };
+  return {
+    stats: activity.activityStats,
+    edits: activity.recentEdits,
+    topPages,
+    alerts,
+    wikiLabels: activity.wikiLabels,
+  };
 }

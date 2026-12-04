@@ -1,12 +1,31 @@
-const { editingAlerts } = require("../data/alertsMockData");
+const Alert = require("../models/Alert");
 
-const getAlerts = (req, res) => {
+const getAlerts = async (req, res) => {
+    try {
+        const { wiki, severity } = req.query;
 
-    const alerts = [...editingAlerts].sort(
-        (a, b) => new Date(b.timestamp) - new Date(a.timestamp)
-    );
+        const filter = {};
 
-    res.status(200).json(alerts);
+        if (wiki && wiki !== "all") {
+            filter.wiki = wiki;
+        }
+
+        if (severity && severity !== "all") {
+            filter.severity = severity;
+        }
+
+        const alerts = await Alert.find(filter)
+            .sort({ timestamp: -1 })
+            .select("-_id -__v -createdAt -updatedAt");
+
+        res.status(200).json(alerts);
+
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({
+            message: "Failed to fetch alerts"
+        });
+    }
 };
 
 module.exports = { getAlerts };
