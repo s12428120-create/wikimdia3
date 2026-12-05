@@ -8,10 +8,10 @@ object DataCleaning {
   def clean(df: DataFrame): DataFrame = {
 
     df.na.drop(Seq(
-        "id", "wiki", "title", "user",
+        "wiki", "title", "user",
         "bot", "type", "timestamp"
       ))
-    
+
       .withColumn("title", trim(col("title")))
       .withColumn("user", trim(col("user")))
       .withColumn("wiki", trim(col("wiki")))
