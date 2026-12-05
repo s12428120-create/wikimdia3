@@ -9,10 +9,11 @@ object WikipediaStreaming {
   def main(args: Array[String]): Unit = {
 
     val spark = SparkSession.builder()
-      .appName(AppConfig.sparkAppName)
-      .master(AppConfig.sparkMaster)
-      .config("spark.sql.session.timeZone", "UTC")
-      .getOrCreate()
+    .appName(AppConfig.sparkAppName)
+    .master(AppConfig.sparkMaster)
+    .config("spark.sql.session.timeZone", "UTC")
+    .config("spark.sql.shuffle.partitions", "4")
+    .getOrCreate()
 
     spark.sparkContext.setLogLevel(AppConfig.sparkLogLevel)
 
@@ -35,9 +36,11 @@ object WikipediaStreaming {
 
     val cleanedDF = DataCleaning.clean(parsedDF)
 
-    val query = cleanedDF.writeStream
+    val windowedDF = EditStatistics.aggregate(cleanedDF)
+
+    val query = windowedDF.writeStream
       .format("console")
-      .outputMode("append")
+      .outputMode("update")
       .option("truncate", "false")
       .start()
 
