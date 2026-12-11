@@ -37,14 +37,17 @@ object WikipediaStreaming {
 
     val windowedDF = EditStatistics.aggregate(cleanedDF)
 
+    val pageStatsDF = PageStatistics.aggregate(cleanedDF)
+
     val query = windowedDF.writeStream
+      .queryName("EditStatistics")
       .outputMode("append")
       .foreachBatch { (batchDF: DataFrame, batchId: Long) =>
 
         batchDF.persist()
 
         try {
-          println(s"Batch: $batchId")
+          println(s"Edit Statistics - Batch: $batchId")
 
           batchDF.show(20, false)
 
@@ -55,6 +58,17 @@ object WikipediaStreaming {
       }
       .start()
 
-    query.awaitTermination()
+    val pageQuery = pageStatsDF.writeStream
+      .queryName("PageStatistics")
+      .outputMode("append")
+      .foreachBatch { (batchDF: DataFrame, batchId: Long) =>
+
+        println(s"Page Statistics - Batch: $batchId")
+
+        batchDF.show(20, false)
+      }
+      .start()
+
+    spark.streams.awaitAnyTermination()
   }
 }
