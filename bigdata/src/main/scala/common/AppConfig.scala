@@ -9,7 +9,11 @@ object AppConfig {
   val kafkaBootstrapServers = config.getString("kafka.bootstrapServers")
   val kafkaTopic = config.getString("kafka.topic")
 
-  val mongoUri = config.getString("mongodb.uri")
+  val mongoUri =
+  sys.env.get("MONGODB_URI")
+    .filter(_.startsWith("mongodb+srv://"))
+    .getOrElse(throw new IllegalStateException("Atlas URI is missing"))
+    println(s"MongoDB Target: ${if (mongoUri.startsWith("mongodb+srv://")) "Atlas" else "Local"}")
   val mongoDatabase = config.getString("mongodb.database")
 
   val editsCollection = config.getString("mongodb.collections.edits")
