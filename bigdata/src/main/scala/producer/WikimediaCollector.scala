@@ -10,13 +10,19 @@ import com.typesafe.config.{
   ConfigSyntax,
   ConfigValueFactory
 }
-import org.apache.kafka.clients.producer.ProducerRecord
+import org.apache.kafka.clients.producer.{
+  KafkaProducer,
+  ProducerRecord
+}
 
 import java.net.{HttpURLConnection, URI}
 import scala.io.Source
 import scala.util.Using
+import scala.util.control.NonFatal
 
 object WikimediaCollector {
+
+  private val reconnectDelayMs = 5000L
 
   private val jsonOptions =
     ConfigParseOptions.defaults().setSyntax(ConfigSyntax.JSON)
@@ -42,7 +48,9 @@ object WikimediaCollector {
     }
   }
 
-  def main(args: Array[String]): Unit = {
+  private def collectEvents(
+    producer: KafkaProducer[String, String]
+  ): Unit = {
 
     val url = URI.create(AppConfig.wikimediaStreamUrl).toURL
 
@@ -74,44 +82,72 @@ object WikimediaCollector {
 
       println("Connected to Wikimedia. Waiting for events...")
 
-      Using.resource(WikiKafkaProducer.create()) { producer =>
+      Using.resource(
+        Source.fromInputStream(
+          connection.getInputStream,
+          "UTF-8"
+        )
+      ) { source =>
 
-        Using.resource(
-          Source.fromInputStream(
-            connection.getInputStream,
-            "UTF-8"
-          )
-        ) { source =>
+        for (
+          line <- source.getLines()
+          if line.startsWith("data:")
+        ) {
 
-          for (
-            line <- source.getLines()
-            if line.startsWith("data:")
-          ) {
+          val json = line.stripPrefix("data:").trim
 
-            val json = line.stripPrefix("data:").trim
+          buildMessage(json).foreach { message =>
 
-            buildMessage(json).foreach { message =>
-
-              val record =
-                new ProducerRecord[String, String](
-                  AppConfig.kafkaTopic,
-                  message
-                )
-
-              val metadata = producer.send(record).get()
-
-              println(
-                s"Sent to ${metadata.topic()} | " +
-                s"partition=${metadata.partition()} | " +
-                s"offset=${metadata.offset()}"
+            val record =
+              new ProducerRecord[String, String](
+                AppConfig.kafkaTopic,
+                message
               )
-            }
+
+            val metadata = producer.send(record).get()
+
+            println(
+              s"Sent to ${metadata.topic()} | " +
+              s"partition=${metadata.partition()} | " +
+              s"offset=${metadata.offset()}"
+            )
           }
         }
       }
 
+      println("Wikimedia stream ended.")
+
     } finally {
       connection.disconnect()
+    }
+  }
+
+  def main(args: Array[String]): Unit = {
+
+    println("Starting Wikimedia Collector...")
+
+    Using.resource(WikiKafkaProducer.create()) { producer =>
+
+      while (!Thread.currentThread().isInterrupted) {
+
+        try {
+
+          println("Connecting to Wikimedia...")
+
+          collectEvents(producer)
+
+        } catch {
+
+          case NonFatal(error) =>
+            System.err.println(
+              s"Collector error: ${error.getMessage}"
+            )
+        }
+
+        println("Reconnecting in 5 seconds...")
+
+        Thread.sleep(reconnectDelayMs)
+      }
     }
   }
 }
