@@ -28,4 +28,6 @@ object AppConfig {
   val wikimediaStreamUrl = config.getString("wikimedia.streamUrl")
 
   val hllRelativeSD = config.getDouble("hll.relativeSD")
+  val spikeHistorySize = config.getInt("spike.historySize")
+  val spikeMultiplier = config.getDouble("spike.multiplier")
 }

@@ -1,7 +1,7 @@
 package streaming
 
 import common.{AppConfig, Schemas}
-import org.apache.spark.sql.SparkSession
+import org.apache.spark.sql.{DataFrame, SparkSession}
 import org.apache.spark.sql.functions._
 
 object WikipediaStreaming {
@@ -9,11 +9,11 @@ object WikipediaStreaming {
   def main(args: Array[String]): Unit = {
 
     val spark = SparkSession.builder()
-    .appName(AppConfig.sparkAppName)
-    .master(AppConfig.sparkMaster)
-    .config("spark.sql.session.timeZone", "UTC")
-    .config("spark.sql.shuffle.partitions", "4")
-    .getOrCreate()
+      .appName(AppConfig.sparkAppName)
+      .master(AppConfig.sparkMaster)
+      .config("spark.sql.session.timeZone", "UTC")
+      .config("spark.sql.shuffle.partitions", "4")
+      .getOrCreate()
 
     spark.sparkContext.setLogLevel(AppConfig.sparkLogLevel)
 
@@ -24,8 +24,7 @@ object WikipediaStreaming {
       .option("startingOffsets", "latest")
       .load()
 
-    val rawDF = kafkaDF
-      .selectExpr("CAST(value AS STRING) AS json")
+    val rawDF = kafkaDF.selectExpr("CAST(value AS STRING) AS json")
 
     val parsedDF = rawDF.select(
       from_json(
@@ -39,9 +38,21 @@ object WikipediaStreaming {
     val windowedDF = EditStatistics.aggregate(cleanedDF)
 
     val query = windowedDF.writeStream
-      .format("console")
-      .outputMode("update")
-      .option("truncate", "false")
+      .outputMode("append")
+      .foreachBatch { (batchDF: DataFrame, batchId: Long) =>
+
+        batchDF.persist()
+
+        try {
+          println(s"Batch: $batchId")
+
+          batchDF.show(20, false)
+
+          SpikeDetection.detect(batchDF)
+        } finally {
+          batchDF.unpersist()
+        }
+      }
       .start()
 
     query.awaitTermination()

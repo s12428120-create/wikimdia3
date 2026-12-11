@@ -16,12 +16,20 @@ object EditStatistics {
         window(col("eventTime"), AppConfig.windowDuration),
         col("wiki")
       )
-      .count()
+      .agg(
+        count("*").alias("totalEdits"),
+        sum(when(col("bot") === false, 1).otherwise(0))
+          .alias("humanEdits"),
+        sum(when(col("bot") === true, 1).otherwise(0))
+          .alias("botEdits")
+      )
       .select(
         col("window.start").alias("windowStart"),
         col("window.end").alias("windowEnd"),
         col("wiki"),
-        col("count").alias("totalEdits")
+        col("totalEdits"),
+        col("humanEdits"),
+        col("botEdits")
       )
   }
 }
