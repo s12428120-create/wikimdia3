@@ -26,6 +26,9 @@ object AppConfig {
   val checkpointLocation = config.getString("streaming.checkpointLocation")
 
   val wikimediaStreamUrl = config.getString("wikimedia.streamUrl")
-
+val pagesCollection =
+  config.getString("mongodb.collections.pages")
   val hllRelativeSD = config.getDouble("hll.relativeSD")
+  val spikeHistorySize = config.getInt("spike.historySize")
+  val spikeMultiplier = config.getDouble("spike.multiplier")
 }

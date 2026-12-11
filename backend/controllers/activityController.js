@@ -1,52 +1,68 @@
 const Edit = require("../models/Edit");
-const EditStats = require("../models/EditStats");
-
 const { wikiLabels } = require("../data/activityMockData");
+
+const buildFilter = (query) => {
+    const { wiki, isBot } = query;
+
+    const filter = {};
+
+    if (wiki && wiki !== "all") {
+        filter.wiki = wiki;
+    }
+
+    if (isBot === "true") {
+        filter.bot = true;
+    } else if (isBot === "false") {
+        filter.bot = false;
+    }
+
+    return filter;
+};
 
 const getActivity = async (req, res) => {
     try {
-        const { wiki, isBot } = req.query;
-
-        const filter = {};
-        const statsFilter = {};
-
-        // Wiki Filter
-        if (wiki && wiki !== "all") {
-            filter.wiki = wiki;
-            statsFilter.wiki = wiki;
-        }
-
-        // Human/Bot Filter
-        if (isBot === "true") {
-            filter.isBot = true;
-        } else if (isBot === "false") {
-            filter.isBot = false;
-        }
+        const filter = buildFilter(req.query);
 
         const recentEdits = await Edit.find(filter)
-            .sort({ timestamp: -1 })
+            .sort({ eventTime: -1, offset: -1 })
             .limit(12)
-            .select("-_id -__v -createdAt -updatedAt");
+            .lean();
 
-        const stats = await EditStats.aggregate([
-            { $match: statsFilter },
+        const stats = await Edit.aggregate([
+            { $match: filter },
             {
                 $group: {
                     _id: null,
-                    totalEdits: { $sum: "$totalEdits" },
-                    humanEdits: { $sum: "$humanEdits" },
-                    botEdits: { $sum: "$botEdits" }
+                    totalEdits: { $sum: 1 },
+                    humanEdits: {
+                        $sum: {
+                            $cond: [
+                                { $eq: ["$bot", false] },
+                                1,
+                                0
+                            ]
+                        }
+                    },
+                    botEdits: {
+                        $sum: {
+                            $cond: [
+                                { $eq: ["$bot", true] },
+                                1,
+                                0
+                            ]
+                        }
+                    }
                 }
             }
         ]);
 
-        const pages = await EditStats.aggregate([
-            { $match: statsFilter },
+        const pages = await Edit.aggregate([
+            { $match: filter },
             {
                 $group: {
                     _id: {
                         wiki: "$wiki",
-                        pageTitle: "$pageTitle"
+                        title: "$title"
                     }
                 }
             },
@@ -63,49 +79,81 @@ const getActivity = async (req, res) => {
         res.status(200).json({
             activityStats,
             wikiLabels,
-            recentEdits
+            recentEdits: recentEdits.map(edit => ({
+                id: edit._id.toString(),
+                wiki: edit.wiki,
+                title: edit.title,
+                pageTitle: edit.title,
+                user: edit.user,
+                editorName: edit.user,
+                username: edit.user,
+                bot: edit.bot,
+                isBot: edit.bot,
+                type: edit.type,
+                editType: edit.type,
+                timestamp: edit.eventTime,
+                eventTime: edit.eventTime,
+                editSize: null
+            }))
         });
 
     } catch (error) {
         console.error(error);
+
         res.status(500).json({
             message: "Failed to fetch activity data"
         });
     }
 };
 
-
 const getTopPages = async (req, res) => {
     try {
-        const { wiki } = req.query;
+        const filter = buildFilter(req.query);
 
-        const filter = {};
-
-        if (wiki && wiki !== "all") {
-            filter.wiki = wiki;
-        }
-
-        const pages = await EditStats.aggregate([
+        const pages = await Edit.aggregate([
             { $match: filter },
             {
                 $group: {
                     _id: {
-                        pageTitle: "$pageTitle",
+                        pageTitle: "$title",
                         wiki: "$wiki"
                     },
-                    totalEdits: { $sum: "$totalEdits" },
-                    humanEdits: { $sum: "$humanEdits" },
-                    botEdits: { $sum: "$botEdits" }
+                    totalEdits: { $sum: 1 },
+                    humanEdits: {
+                        $sum: {
+                            $cond: [
+                                { $eq: ["$bot", false] },
+                                1,
+                                0
+                            ]
+                        }
+                    },
+                    botEdits: {
+                        $sum: {
+                            $cond: [
+                                { $eq: ["$bot", true] },
+                                1,
+                                0
+                            ]
+                        }
+                    }
                 }
             },
-            { $sort: { totalEdits: -1 } },
+            {
+                $sort: {
+                    totalEdits: -1,
+                    "_id.wiki": 1,
+                    "_id.pageTitle": 1
+                }
+            },
             { $limit: 10 },
             {
                 $project: {
                     _id: 0,
                     id: {
                         $concat: [
-                            "$_id.wiki", ":",
+                            "$_id.wiki",
+                            ":",
                             "$_id.pageTitle"
                         ]
                     },
@@ -122,6 +170,7 @@ const getTopPages = async (req, res) => {
 
     } catch (error) {
         console.error(error);
+
         res.status(500).json({
             message: "Failed to fetch top pages"
         });

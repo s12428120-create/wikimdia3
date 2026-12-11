@@ -2,18 +2,7 @@ const mongoose = require("mongoose");
 
 const editSchema = new mongoose.Schema(
     {
-        id: {
-            type: String,
-            required: true,
-            unique: true
-        },
-
-        pageTitle: {
-            type: String,
-            required: true
-        },
-
-        editorName: {
+        _id: {
             type: String,
             required: true
         },
@@ -23,33 +12,56 @@ const editSchema = new mongoose.Schema(
             required: true
         },
 
-        isBot: {
+        title: {
+            type: String,
+            required: true
+        },
+
+        user: {
+            type: String,
+            required: true
+        },
+
+        bot: {
             type: Boolean,
             required: true
         },
 
-        editType: {
+        type: {
             type: String,
             required: true
         },
 
         timestamp: {
+            type: Number,
+            required: true
+        },
+
+        eventTime: {
             type: Date,
             required: true
         },
 
-        editSize: {
-            type: Number,
-            default: 0
+        topic: {
+            type: String
+        },
+
+        partition: {
+            type: Number
+        },
+
+        offset: {
+            type: Number
         }
     },
     {
-        timestamps: true,
-        collection: "edits"
+        collection: "edits",
+        versionKey: false
     }
 );
 
-editSchema.index({ timestamp: -1 });
-editSchema.index({ wiki: 1, isBot: 1 });
+editSchema.index({ eventTime: -1 });
+
+editSchema.index({ wiki: 1, bot: 1 });
 
 module.exports = mongoose.model("Edit", editSchema);

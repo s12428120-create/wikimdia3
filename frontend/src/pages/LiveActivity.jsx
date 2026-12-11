@@ -29,7 +29,7 @@ function buildStatCards(stats) {
       id: "total-edits",
       title: "Total Edits",
       value: stats.totalEdits,
-      description: "All recorded Wikipedia edits in the current demo data.",
+      description: "All recorded Wikipedia edits stored in MongoDB.",
       icon: Activity,
       accent: "blue",
     },
@@ -74,51 +74,76 @@ export default function LiveActivity() {
 
   useEffect(() => {
     let isCurrent = true;
+    let timer;
 
-    getLiveActivityData()
-      .then((result) => {
-        if (isCurrent) setLiveData(result);
-      })
-      .catch((error) => {
-        if (isCurrent) setLoadError(error);
-      });
+    async function refresh() {
+      try {
+        const result = await getLiveActivityData();
+
+        if (isCurrent) {
+          setLiveData(result);
+          setLoadError(null);
+        }
+      } catch (error) {
+        if (isCurrent) {
+          setLoadError(error);
+        }
+      } finally {
+        if (isCurrent) {
+          timer = setTimeout(refresh, 10000);
+        }
+      }
+    }
+
+    refresh();
 
     return () => {
       isCurrent = false;
+      clearTimeout(timer);
     };
   }, []);
 
   useEffect(() => {
     let isCurrent = true;
+    let timer;
 
     setIsFiltering(true);
     setFilterError(null);
 
-    getFilteredEdits(selectedWiki, selectedEditorType)
-      .then((result) => {
+    async function refreshFiltered() {
+      try {
+        const result = await getFilteredEdits(
+          selectedWiki,
+          selectedEditorType
+        );
+
         if (isCurrent) {
           setFilteredEdits(result);
+          setFilterError(null);
         }
-      })
-      .catch((error) => {
+      } catch (error) {
         if (isCurrent) {
           setFilterError(error);
-          setFilteredEdits([]);
         }
-      })
-      .finally(() => {
+      } finally {
         if (isCurrent) {
           setIsFiltering(false);
+          timer = setTimeout(refreshFiltered, 10000);
         }
-      });
+      }
+    }
+
+    refreshFiltered();
 
     return () => {
       isCurrent = false;
+      clearTimeout(timer);
     };
 
   }, [selectedWiki, selectedEditorType]);
 
-  const isLoading = liveData === null && loadError === null;
+  const isLoading =
+    liveData === null && loadError === null;
 
   const edits = liveData?.edits ?? EMPTY_EDITS;
 
@@ -157,22 +182,40 @@ export default function LiveActivity() {
 
         <div className="flex flex-col items-start gap-1 sm:items-end">
 
-          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700">
+          <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium ${
+            loadError
+              ? "border-rose-200 bg-rose-50 text-rose-700"
+              : "border-emerald-200 bg-emerald-50 text-emerald-700"
+          }`}>
 
             <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+
+              {!loadError && (
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              )}
+
+              <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${
+                loadError ? "bg-rose-500" : "bg-emerald-500"
+              }`} />
+
             </span>
 
-            Live Monitoring
+            {loadError
+              ? "Connection error"
+              : isLoading
+                ? "Connecting"
+                : "Live Monitoring"}
 
           </span>
 
           <span className="text-xs text-slate-400">
-            Demo mode: displayed values are mock data
+            {loadError
+              ? "Live refresh unavailable; displayed data may be stale."
+              : "Live data from Spark and MongoDB (refreshes every 10 seconds)"}
           </span>
 
         </div>
+
       </header>
 
       {isLoading && (
@@ -180,12 +223,14 @@ export default function LiveActivity() {
           role="status"
           className="flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-16 text-sm text-slate-500 shadow-sm"
         >
+
           <RefreshCw
             className="h-4 w-4 animate-spin"
             aria-hidden="true"
           />
 
           Loading activity data...
+
         </div>
       )}
 
@@ -201,6 +246,7 @@ export default function LiveActivity() {
           />
 
           <div>
+
             <p className="font-semibold">
               Could not load activity data.
             </p>
@@ -208,6 +254,7 @@ export default function LiveActivity() {
             <p className="mt-1 text-rose-600">
               {loadError.message}
             </p>
+
           </div>
 
         </div>
@@ -234,17 +281,21 @@ export default function LiveActivity() {
           <section className="grid grid-cols-1 gap-6 2xl:grid-cols-3">
 
             <div className="min-w-0 2xl:col-span-2">
+
               <TopPagesTable
                 pages={liveData.topPages}
                 limit={10}
               />
+
             </div>
 
             <div className="min-w-0">
+
               <RecentEdits
                 edits={edits}
                 limit={8}
               />
+
             </div>
 
           </section>
@@ -269,6 +320,7 @@ export default function LiveActivity() {
                 role="status"
                 className="flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-8 text-sm text-slate-500 shadow-sm"
               >
+
                 <RefreshCw className="h-4 w-4 animate-spin" />
 
                 Loading filtered edits...
@@ -281,7 +333,9 @@ export default function LiveActivity() {
                 role="alert"
                 className="rounded-2xl border border-rose-200 bg-rose-50 px-6 py-5 text-sm text-rose-700"
               >
+
                 {filterError.message}
+
               </div>
 
             ) : (
