@@ -1,8 +1,8 @@
+
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
 
-export const IS_DEMO_MODE =
-  import.meta.env.VITE_USE_DEMO_ANALYTICS === "true";
+export const IS_DEMO_MODE = false;
 
 const toNumber = (value) => {
   const n = typeof value === "string" ? Number(value) : value;
@@ -19,61 +19,113 @@ const pick = (row, keys) => {
   return null;
 };
 
+const memoryToBytes = (row, byteKeys, mbKeys) => {
+  const bytes = toNumber(pick(row, byteKeys));
+
+  if (bytes !== null) {
+    return bytes;
+  }
+
+  const megabytes = toNumber(pick(row, mbKeys));
+
+  return megabytes === null
+    ? null
+    : megabytes * 1024 * 1024;
+};
+
 export function normalizeHllResponse(json) {
   const rawRows = Array.isArray(json)
     ? json
     : json?.data ?? json?.results ?? json?.experiments ?? [];
 
-  if (!Array.isArray(rawRows)) return [];
+  if (!Array.isArray(rawRows)) {
+    return [];
+  }
 
   return rawRows
     .map((row) => ({
       datasetSize: toNumber(
-        pick(row, ["datasetSize", "dataset_size", "records"])
+        pick(row, [
+          "datasetSize",
+          "dataset_size",
+          "records",
+          "size"
+        ])
       ),
 
       exactCount: toNumber(
-        pick(row, ["exactCount", "exact_count", "exactUniqueEditors"])
+        pick(row, [
+          "exactCount",
+          "exact_count",
+          "exactUniqueEditors"
+        ])
       ),
 
       approxCount: toNumber(
-        pick(row, ["approxCount", "approx_count", "approximateUniqueEditors"])
+        pick(row, [
+          "approxCount",
+          "approx_count",
+          "approximateCount",
+          "approximateUniqueEditors"
+        ])
       ),
 
       exactTimeMs: toNumber(
-        pick(row, ["exactTimeMs", "exact_time_ms", "exactExecutionTime", "exactExecutionTimeMs"])
+        pick(row, [
+          "exactTimeMs",
+          "exact_time_ms",
+          "exactExecutionTime",
+          "exactExecutionTimeMs",
+          "exactTime"
+        ])
       ),
 
       approxTimeMs: toNumber(
-        pick(row, ["approxTimeMs", "approx_time_ms", "approxExecutionTime", "approximateExecutionTimeMs"])
+        pick(row, [
+          "approxTimeMs",
+          "approx_time_ms",
+          "approxExecutionTime",
+          "approximateExecutionTimeMs",
+          "approximateTime"
+        ])
       ),
 
-      exactMemoryBytes: toNumber(
-        pick(row, ["exactMemoryBytes", "exact_memory_bytes", "exactMemory"])
+      exactMemoryBytes: memoryToBytes(
+        row,
+        ["exactMemoryBytes", "exact_memory_bytes"],
+        ["exactMemoryDelta"]
       ),
 
-      approxMemoryBytes: toNumber(
-        pick(row, ["approxMemoryBytes", "approx_memory_bytes", "approxMemory", "approximateMemoryBytes"])
+      approxMemoryBytes: memoryToBytes(
+        row,
+        ["approxMemoryBytes", "approx_memory_bytes"],
+        ["approximateMemoryDelta"]
       ),
+
+      error: toNumber(
+        pick(row, ["error", "estimationError"])
+      ),
+
+      errorPercentage: toNumber(
+        pick(row, [
+          "errorPercentage",
+          "estimationErrorPercentage"
+        ])
+      )
     }))
     .filter((row) => row.datasetSize !== null)
     .sort((a, b) => a.datasetSize - b.datasetSize);
 }
 
 export async function fetchHllAnalytics(signal) {
-  if (IS_DEMO_MODE) {
-    const { DEMO_HLL_RESULTS } =
-      await import("../data/analyticsMockData");
-
-    return normalizeHllResponse(DEMO_HLL_RESULTS);
-  }
-
   const response = await fetch(
     `${API_BASE_URL}/api/analytics/hll`,
     {
       method: "GET",
-      headers: { Accept: "application/json" },
-      signal,
+      headers: {
+        Accept: "application/json"
+      },
+      signal
     }
   );
 
@@ -83,5 +135,7 @@ export async function fetchHllAnalytics(signal) {
     );
   }
 
-  return normalizeHllResponse(await response.json());
+  const json = await response.json();
+
+  return normalizeHllResponse(json);
 }
