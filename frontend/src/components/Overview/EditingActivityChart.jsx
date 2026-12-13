@@ -1,4 +1,4 @@
-import {
+﻿import {
   Area,
   AreaChart,
   CartesianGrid,
@@ -25,7 +25,7 @@ function EditingActivityChart({ data = [] }) {
   return (
     <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
       <h2 className="text-base font-semibold text-slate-900">Editing Activity</h2>
-      <p className="mt-1 text-xs text-slate-500">Number of edits per hour (UTC).</p>
+      <p className="mt-1 text-xs text-slate-500">Number of edits per 5 minutes (UTC).</p>
 
       {data.length === 0 ? (
         <p className="py-16 text-center text-sm text-slate-500">No editing activity to show yet.</p>

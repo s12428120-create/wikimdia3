@@ -12,7 +12,7 @@ const editWindowStatSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-    collection: 'edit_window_stats',
+    collection: 'edit_stats',
   }
 );
 
