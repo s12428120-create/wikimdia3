@@ -1,8 +1,7 @@
 
 package analytics
 
-import common.Schemas
-import streaming.DataCleaning
+import common.AppConfig
 import org.apache.spark.sql.SparkSession
 import org.apache.spark.sql.functions._
 import scala.collection.mutable
@@ -24,20 +23,40 @@ object HllAnalysis {
 
     spark.sparkContext.addSparkListener(memoryListener)
 
-    val parsedDF = spark.read
-      .schema(Schemas.wikipediaEditSchema)
-      .json("../events.jsonl")
+    val cleanedData = spark.read
+      .format("mongodb")
+      .option("connection.uri", AppConfig.mongoUri)
+      .option("database", "wikipedia_monitor")
+      .option("collection", "edits")
+      .load()
+      .select("timestamp", "wiki", "title", "user", "bot")
+      .filter(col("user").isNotNull)
+      .filter(length(trim(col("user"))) > 0)
+      .filter(col("bot").isNotNull)
+      .cache()
 
-    val cleanedData =
-      DataCleaning.clean(parsedDF).cache()
+    val totalDatasetSize = cleanedData.count().toInt
 
-    val totalDatasetSize =
-      cleanedData.count().toInt
+    println(s"Available Atlas Records: $totalDatasetSize")
+
+    require(totalDatasetSize > 0, "No valid data available")
 
     val sizes =
-      Seq(10000, 25000, 50000, totalDatasetSize)
-        .distinct
-        .filter(_ <= totalDatasetSize)
+      if (args.nonEmpty) {
+        args.toSeq
+          .flatMap(_.split(","))
+          .map(_.trim.toInt)
+          .distinct
+      } else {
+        Seq(10000, 25000, 50000, 100000, totalDatasetSize)
+          .distinct
+          .filter(_ <= totalDatasetSize)
+      }
+
+    require(
+      sizes.forall(size => size > 0 && size <= totalDatasetSize),
+      s"Dataset size must be between 1 and $totalDatasetSize"
+    )
 
     val summaries =
       mutable.ArrayBuffer.empty[ExperimentSummary]
@@ -70,7 +89,9 @@ object HllAnalysis {
       )
 
       summaries += summary
+
       HllMongoRepository.saveResult(spark, summary)
+
       experimentData.unpersist()
     }
 
