@@ -6,7 +6,6 @@ const alertSchema = new mongoose.Schema(
         id: {
             type: String,
             default: () => randomUUID(),
-            unique: true
         },
 
         pageTitle: {
