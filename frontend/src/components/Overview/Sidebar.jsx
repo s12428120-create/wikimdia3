@@ -10,9 +10,12 @@ const NAV_ITEMS = [
 function Sidebar({ isOpen, onClose }) {
   return (
     <>
-      {/* Dark backdrop on mobile when the sidebar is open */}
       {isOpen && (
-        <div className="fixed inset-0 z-30 bg-slate-900/40 lg:hidden" onClick={onClose} aria-hidden="true" />
+        <div
+          className="fixed inset-0 z-30 bg-slate-900/40 lg:hidden"
+          onClick={onClose}
+          aria-hidden="true"
+        />
       )}
 
       <aside
@@ -21,7 +24,21 @@ function Sidebar({ isOpen, onClose }) {
         }`}
       >
         <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
-          <span className="text-base font-bold text-slate-900">Wikipedia Monitor</span>
+
+          <div className="flex items-center gap-2">
+
+            <img
+              src="/logo.png"
+              alt="WikiPulse Logo"
+              className="h-12 w-12 object-contain"
+            />
+
+            <span className="text-lg font-bold text-slate-900">
+              Wiki<span className="text-blue-600">Pulse</span>
+            </span>
+
+          </div>
+
           <button
             type="button"
             onClick={onClose}
@@ -41,7 +58,9 @@ function Sidebar({ isOpen, onClose }) {
               onClick={onClose}
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  isActive
+                    ? 'bg-blue-50 text-blue-700'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`
               }
             >
