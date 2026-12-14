@@ -458,32 +458,15 @@ Current limitations include:
 - Dataset collection and replay preparation.
 - Pipeline integration and testing.
 
-### Qusai Al-Amouri
+### Qusai Al-Amoori
 
 - HyperLogLog implementation and evaluation.
 - MongoDB storage integration.
 - MongoDB Atlas configuration.
 - HyperLogLog results and analytics visualization.
 
-## 20. References
 
-- Apache Kafka Documentation:
-  https://kafka.apache.org/documentation/
 
-- Apache Spark Documentation:
-  https://spark.apache.org/docs/latest/
 
-- Wikimedia EventStreams:
-  https://stream.wikimedia.org/
 
-- MongoDB Documentation:
-  https://www.mongodb.com/docs/
 
-- React Documentation:
-  https://react.dev/
-
-## 21. AI Assistance
-
-AI tools, including ChatGPT, were used during development
-to assist with understanding technical concepts, debugging,
-code development, integration, and documentation.
