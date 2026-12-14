@@ -3,6 +3,7 @@ import { Menu } from 'lucide-react';
 function Navbar({ onMenuClick }) {
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
+
       <button
         type="button"
         onClick={onMenuClick}
@@ -11,10 +12,29 @@ function Navbar({ onMenuClick }) {
       >
         <Menu className="h-5 w-5" />
       </button>
-      <div>
-        <p className="text-sm font-semibold text-slate-900">Wikipedia Monitor</p>
-        <p className="hidden text-xs text-slate-500 sm:block">Wikipedia editing activity dashboard</p>
+
+      <div className="flex items-center gap-3">
+
+        <img
+          src="/logo.png"
+          alt="WikiPulse Logo"
+          className="h-12 w-12 object-contain"
+        />
+
+        <div>
+
+          <p className="text-base font-bold text-slate-900">
+            Wiki<span className="text-blue-600">Pulse</span>
+          </p>
+
+          <p className="hidden text-xs text-slate-500 sm:block">
+            Real-Time Wikipedia Analytics
+          </p>
+
+        </div>
+
       </div>
+
     </header>
   );
 }
