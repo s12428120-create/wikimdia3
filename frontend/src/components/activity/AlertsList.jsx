@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Bell,
   Clock,
@@ -6,6 +6,8 @@ import {
   Pencil,
   Timer,
   TrendingUp,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
 import {
@@ -158,6 +160,8 @@ function EmptyState() {
 
 export default function AlertsList({ alerts = [] }) {
 
+  const [showAll, setShowAll] = useState(false);
+
   const sortedAlerts = useMemo(
     () =>
       [...alerts].sort(
@@ -166,6 +170,10 @@ export default function AlertsList({ alerts = [] }) {
       ),
     [alerts]
   );
+
+  const visibleAlerts = showAll
+    ? sortedAlerts
+    : sortedAlerts.slice(0, 6);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -201,16 +209,57 @@ export default function AlertsList({ alerts = [] }) {
 
       ) : (
 
-        <div className="grid grid-cols-1 gap-4 p-6 md:grid-cols-2 2xl:grid-cols-3">
+        <>
 
-          {sortedAlerts.map((alert) => (
-            <AlertCard
-              key={alert.id}
-              alert={alert}
-            />
-          ))}
+          <div
+            id="spike-alerts-grid"
+            className="grid grid-cols-1 gap-4 p-6 md:grid-cols-2 2xl:grid-cols-3"
+          >
 
-        </div>
+            {visibleAlerts.map((alert) => (
+              <AlertCard
+                key={alert.id}
+                alert={alert}
+              />
+            ))}
+
+          </div>
+
+          {sortedAlerts.length > 6 && (
+
+            <div className="flex flex-col items-center gap-2 pb-6">
+
+              <p className="text-xs text-slate-500">
+                Showing {visibleAlerts.length} of {sortedAlerts.length} alerts
+              </p>
+
+              <button
+                type="button"
+                aria-expanded={showAll}
+                aria-controls="spike-alerts-grid"
+                onClick={() => setShowAll((prev) => !prev)}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
+              >
+
+                {showAll ? (
+                  <>
+                    Show Less
+                    <ChevronUp className="h-4 w-4" />
+                  </>
+                ) : (
+                  <>
+                    View All Alerts ({sortedAlerts.length})
+                    <ChevronDown className="h-4 w-4" />
+                  </>
+                )}
+
+              </button>
+
+            </div>
+
+          )}
+
+        </>
 
       )}
 
